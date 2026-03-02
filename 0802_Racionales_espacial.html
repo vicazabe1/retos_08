@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Constructor Matemático - Evaluación Prof. Victor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0f172a;
+            color: white;
+            overflow: hidden;
+        }
+
+        .workspace {
+            background-image: radial-gradient(#1e293b 1px, transparent 1px);
+            background-size: 25px 25px;
+        }
+
+        .brick {
+            cursor: grab;
+            user-select: none;
+            transition: transform 0.2s, opacity 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 900;
+            border: 2px solid rgba(255,255,255,0.1);
+            touch-action: none;
+        }
+
+        .brick:active { cursor: grabbing; transform: scale(0.95); }
+
+        .vessel {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: rgba(0,0,0,0.4);
+            border: 4px solid #1e293b;
+            min-height: 112px;
+            position: relative;
+        }
+
+        .vessel-active {
+            border-color: #6366f1 !important;
+            background: rgba(99, 102, 241, 0.1) !important;
+            transform: scale(1.02);
+        }
+
+        /* Estilos Recta Numérica */
+        .number-line-container {
+            position: relative;
+            height: 120px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+        }
+
+        .number-line {
+            height: 4px;
+            background: #475569;
+            width: 100%;
+            position: relative;
+            border-radius: 2px;
+        }
+
+        .line-mark {
+            position: absolute;
+            width: 2px;
+            height: 16px;
+            background: #475569;
+            top: -6px;
+            transform: translateX(-50%);
+        }
+
+        .line-mark.major {
+            height: 30px;
+            width: 3px;
+            background: #94a3b8;
+            top: -13px;
+        }
+
+        .line-label {
+            position: absolute;
+            top: 25px;
+            transform: translateX(-50%);
+            font-size: 16px;
+            font-weight: 900;
+            color: #f8fafc;
+        }
+
+        .drop-zone {
+            position: absolute;
+            top: -20px;
+            width: 44px;
+            height: 44px;
+            border: 2px dashed rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            transform: translateX(-50%);
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .drop-zone-active {
+            background: rgba(99, 102, 241, 0.2);
+            border-color: #6366f1;
+            transform: translateX(-50%) scale(1.1);
+        }
+
+        .placed-brick {
+            position: absolute;
+            top: -50px;
+            transform: translateX(-50%);
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .overlay {
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+        }
+
+        #timer-bar { transition: width 1s linear; }
+    </style>
+</head>
+<body class="h-screen flex flex-col workspace">
+
+    <!-- PANTALLA DE ACCESO -->
+    <div id="login-screen" class="fixed inset-0 z-[100] overlay flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-[2.5rem] p-10 max-w-md w-full shadow-2xl text-center">
+            <h1 class="text-3xl font-black text-indigo-400 mb-2 italic">CONSTRUCTOR MATEMÁTICO</h1>
+            <p class="text-slate-400 mb-8 text-sm">Registro de Evaluación - Prof. Victor</p>
+            
+            <div class="space-y-4 text-left">
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase ml-2">Nombre del Estudiante</label>
+                    <input type="text" id="input-name" placeholder="Ej: Carlos Ruiz" class="w-full p-4 bg-slate-800 border-2 border-slate-700 rounded-2xl focus:border-indigo-500 outline-none transition font-bold text-white">
+                </div>
+                <div>
+                    <label class="text-[10px] font-black text-slate-500 uppercase ml-2">Equipo / Grupo</label>
+                    <input type="text" id="input-team" placeholder="Ej: Los Newton / 10-B" class="w-full p-4 bg-slate-800 border-2 border-slate-700 rounded-2xl focus:border-indigo-500 outline-none transition font-bold text-white">
+                </div>
+                <button onclick="startGame()" class="w-full py-5 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-2xl shadow-xl transition-all">
+                    COMENZAR EXAMEN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE REPORTE FINAL -->
+    <div id="report-screen" class="fixed inset-0 z-[110] overlay hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white text-slate-900 rounded-[3rem] p-10 max-w-2xl w-full shadow-2xl">
+            <div class="flex justify-between items-start mb-8">
+                <div>
+                    <h2 class="text-4xl font-black tracking-tighter uppercase">Resultado Final</h2>
+                    <p class="text-indigo-600 font-bold uppercase text-xs">Evaluación consolidada</p>
+                </div>
+                <div id="rep-grade" class="w-24 h-24 rounded-full border-8 border-indigo-600 flex flex-col items-center justify-center font-black text-indigo-600 italic">
+                    <span class="text-[10px] not-italic text-slate-400">NOTA</span>
+                    <span class="text-3xl" id="val-grade">0.0</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-6 mb-8 text-sm">
+                <div class="space-y-2">
+                    <p><span class="text-slate-400">Estudiante:</span> <b id="res-name"></b></p>
+                    <p><span class="text-slate-400">Equipo:</span> <b id="res-team"></b></p>
+                    <p><span class="text-slate-400">Tiempo de ejecución:</span> <b id="res-time"></b></p>
+                </div>
+                <div class="space-y-2">
+                    <p><span class="text-slate-400">Aciertos Nivel 1:</span> <b id="res-lvl1">0</b> / 10</p>
+                    <p><span class="text-slate-400">Aciertos Nivel 2:</span> <b id="res-lvl2">0</b> / 10</p>
+                    <p class="text-indigo-600 font-black text-lg">TOTAL ACIERTOS: <span id="res-total">0</span></p>
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-100 rounded-2xl border-l-4 border-indigo-500 italic text-slate-600 text-sm">
+                "La persistencia es la clave del éxito en las matemáticas." - Prof. Victor
+            </div>
+        </div>
+    </div>
+
+    <!-- HEADER JUEGO -->
+    <header class="p-4 flex justify-between items-center border-b border-white/5 bg-slate-900/50">
+        <div>
+            <h1 class="text-xl font-black text-indigo-400 italic">CONSTRUCTOR <span class="text-slate-500 font-normal not-italic">V2</span></h1>
+            <p class="text-[10px] uppercase font-bold text-slate-400" id="lvl-status">Fase 1: Clasificación</p>
+        </div>
+        <div class="flex items-center gap-6">
+            <div class="text-center">
+                <p class="text-[10px] font-bold text-slate-500 uppercase">Tiempo Restante</p>
+                <p id="timer-text" class="text-xl font-black text-indigo-300">05:00</p>
+            </div>
+            <div class="text-center">
+                <p class="text-[10px] font-bold text-slate-500 uppercase">Aciertos</p>
+                <p id="score-text" class="text-xl font-black">0</p>
+            </div>
+        </div>
+    </header>
+
+    <div class="w-full h-1 bg-slate-800">
+        <div id="timer-bar" class="h-full bg-indigo-500 w-full"></div>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 relative flex flex-col p-6 overflow-hidden">
+        
+        <!-- NIVEL 1 -->
+        <div id="lvl1-ui" class="flex-1 flex flex-col">
+            <div class="text-center mb-8">
+                <h2 class="text-2xl font-black">Conjuntos Numéricos</h2>
+                <p class="text-slate-400 text-sm italic">Clasifica 10 números correctamente</p>
+            </div>
+
+            <div id="pool-lvl1" class="flex flex-wrap gap-4 justify-center mb-12 min-h-[100px]"></div>
+
+            <div class="grid grid-cols-3 gap-6 max-w-4xl mx-auto w-full">
+                <div id="bin-N" data-type="N" class="vessel p-8 rounded-[2rem] border-2 border-dashed border-emerald-500/30 flex flex-col items-center">
+                    <span class="text-5xl font-black text-emerald-500 mb-2">ℕ</span>
+                    <span class="text-[10px] font-bold text-emerald-500/50 uppercase">Naturales</span>
+                    <div id="count-N" class="mt-4 px-4 py-1 bg-emerald-500/20 rounded-full text-emerald-500 font-bold counter">0</div>
+                </div>
+                <div id="bin-Z" data-type="Z" class="vessel p-8 rounded-[2rem] border-2 border-dashed border-amber-500/30 flex flex-col items-center">
+                    <span class="text-5xl font-black text-amber-500 mb-2">ℤ</span>
+                    <span class="text-[10px] font-bold text-amber-500/50 uppercase">Enteros</span>
+                    <div id="count-Z" class="mt-4 px-4 py-1 bg-amber-500/20 rounded-full text-amber-500 font-bold counter">0</div>
+                </div>
+                <div id="bin-Q" data-type="Q" class="vessel p-8 rounded-[2rem] border-2 border-dashed border-sky-500/30 flex flex-col items-center">
+                    <span class="text-5xl font-black text-sky-500 mb-2">ℚ</span>
+                    <span class="text-[10px] font-bold text-sky-500/50 uppercase">Racionales</span>
+                    <div id="count-Q" class="mt-4 px-4 py-1 bg-sky-500/20 rounded-full text-sky-500 font-bold counter">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NIVEL 2: RECTA NUMÉRICA -->
+        <div id="lvl2-ui" class="hidden flex-1 flex flex-col items-center">
+            <div class="text-center mb-6">
+                <h2 class="text-2xl font-black">La Recta Real</h2>
+                <p class="text-slate-400 text-sm">Ubica las 10 expresiones en su lugar correspondiente (Solo se muestran enteros 0, 1 y 2).</p>
+            </div>
+
+            <div class="w-full max-w-5xl px-12 py-24 bg-slate-900/50 rounded-[3rem] border border-white/5 mb-10">
+                <div class="number-line-container" id="number-line-main">
+                    <div class="number-line">
+                        <!-- Marcas generadas por JS -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="pool-lvl2" class="flex flex-wrap gap-4 justify-center p-6 bg-slate-800/30 rounded-2xl w-full max-w-4xl min-h-[100px]"></div>
+        </div>
+    </main>
+
+    <script>
+        // DATOS Y ESTADO
+        let userData = { name: "", team: "", start: null, end: null };
+        let game = { currentLvl: 1, score: 0, lvl1Aciertos: 0, lvl2Aciertos: 0, timeLeft: 300, timer: null, totalPicksL1: 0, totalPicksL2: 0 };
+
+        const bankLvl1 = [
+            { v: "25", t: "N" }, { v: "4", t: "N" }, { v: "100", t: "N" }, { v: "13", t: "N" },
+            { v: "-8", t: "Z" }, { v: "-1", t: "Z" }, { v: "0", t: "Z" }, { v: "-50", t: "Z" },
+            { v: "2/5", t: "Q" }, { v: "0.5", t: "Q" }, { v: "1/4", t: "Q" }, { v: "-0.8", t: "Q" }
+        ];
+
+        // 10 Fracciones y decimales para el Nivel 2
+        const targetsLvl2 = [
+            { l: '1/4', v: 0.25, c: 'bg-indigo-600' },
+            { l: '0.5', v: 0.5, c: 'bg-emerald-600' },
+            { l: '3/4', v: 0.75, c: 'bg-amber-600' },
+            { l: '1', v: 1.0, c: 'bg-sky-600' },
+            { l: '1.25', v: 1.25, c: 'bg-rose-600' },
+            { l: '3/2', v: 1.5, c: 'bg-purple-600' },
+            { l: '1.75', v: 1.75, c: 'bg-orange-600' },
+            { l: '2', v: 2.0, c: 'bg-cyan-600' },
+            { l: '4/5', v: 0.8, c: 'bg-fuchsia-600' },
+            { l: '1/2', v: 0.5, c: 'bg-teal-600' }
+        ];
+
+        function startGame() {
+            userData.name = document.getElementById('input-name').value;
+            userData.team = document.getElementById('input-team').value;
+            if(!userData.name || !userData.team) return alert("Por favor, ingresa tus datos para el registro.");
+            
+            userData.start = new Date();
+            document.getElementById('login-screen').classList.add('hidden');
+            setupLvl1();
+            startTimer();
+        }
+
+        function startTimer() {
+            if(game.timer) return;
+            game.timer = setInterval(() => {
+                game.timeLeft--;
+                const m = Math.floor(game.timeLeft / 60);
+                const s = game.timeLeft % 60;
+                document.getElementById('timer-text').innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+                document.getElementById('timer-bar').style.width = (game.timeLeft / 300 * 100) + "%";
+                if(game.timeLeft <= 0) finishGame();
+            }, 1000);
+        }
+
+        // --- NIVEL 1: CLASIFICACIÓN ---
+        function setupLvl1() {
+            const pool = document.getElementById('pool-lvl1');
+            const sessionData = [...bankLvl1].sort(() => Math.random() - 0.5).slice(0, 10);
+            
+            sessionData.forEach((item, i) => {
+                const el = document.createElement('div');
+                el.className = 'brick bg-slate-800 w-16 h-16 rounded-2xl shadow-xl text-xl';
+                el.innerText = item.v;
+                el.draggable = true;
+                el.id = `b1-${i}`;
+                el.dataset.type = item.t;
+                el.addEventListener('dragstart', e => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', e.target.id);
+                });
+                pool.appendChild(el);
+            });
+
+            document.querySelectorAll('.vessel').forEach(vessel => {
+                vessel.addEventListener('dragover', e => { 
+                    e.preventDefault(); 
+                    vessel.classList.add('vessel-active'); 
+                });
+                vessel.addEventListener('dragleave', () => vessel.classList.remove('vessel-active'));
+                vessel.addEventListener('drop', e => handleLvl1Drop(e, vessel));
+            });
+        }
+
+        function handleLvl1Drop(e, vessel) {
+            e.preventDefault();
+            vessel.classList.remove('vessel-active');
+            const id = e.dataTransfer.getData('text/plain');
+            const node = document.getElementById(id);
+            if(!node) return;
+
+            game.totalPicksL1++;
+            if(node.dataset.type === vessel.dataset.type) {
+                game.score += 1;
+                game.lvl1Aciertos += 1;
+            }
+
+            const counter = vessel.querySelector('.counter');
+            if (counter) counter.innerText = parseInt(counter.innerText) + 1;
+
+            node.style.opacity = '0';
+            setTimeout(() => { if(node.parentNode) node.remove(); }, 100);
+            document.getElementById('score-text').innerText = game.score;
+
+            if(game.totalPicksL1 >= 10) setTimeout(goToLvl2, 600);
+        }
+
+        // --- NIVEL 2: RECTA NUMÉRICA ---
+        function goToLvl2() {
+            game.currentLvl = 2;
+            document.getElementById('lvl1-ui').classList.add('hidden');
+            document.getElementById('lvl2-ui').classList.remove('hidden');
+            document.getElementById('lvl-status').innerText = "Fase 2: La Recta Real";
+            setupLvl2();
+        }
+
+        function setupLvl2() {
+            const line = document.querySelector('.number-line');
+            const pool = document.getElementById('pool-lvl2');
+            
+            // Marcas técnicas de ubicación (para los drop zones)
+            const marks = [0, 0.25, 0.5, 0.75, 0.8, 1, 1.25, 1.5, 1.75, 2];
+            
+            marks.forEach(val => {
+                const pos = (val / 2) * 100;
+
+                // Crear marca visual sutil
+                const mark = document.createElement('div');
+                const isMajor = (val % 1 === 0);
+                mark.className = `line-mark ${isMajor ? 'major' : ''}`;
+                mark.style.left = pos + '%';
+                line.appendChild(mark);
+
+                // Solo mostrar etiquetas para 0, 1 y 2
+                if (isMajor) {
+                    const label = document.createElement('div');
+                    label.className = 'line-label';
+                    label.style.left = pos + '%';
+                    label.innerText = val;
+                    line.appendChild(label);
+                }
+
+                // Zona de aterrizaje invisible
+                const dz = document.createElement('div');
+                dz.className = 'drop-zone';
+                dz.style.left = pos + '%';
+                dz.dataset.val = val;
+                
+                dz.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    dz.classList.add('drop-zone-active');
+                });
+                dz.addEventListener('dragleave', () => dz.classList.remove('drop-zone-active'));
+                dz.addEventListener('drop', e => handleLvl2Drop(e, dz));
+                
+                line.appendChild(dz);
+            });
+
+            // Mostrar los 10 bloques de fracciones/decimales
+            [...targetsLvl2].sort(() => Math.random() - 0.5).forEach((p, i) => {
+                const el = document.createElement('div');
+                el.className = `brick ${p.c} px-4 h-12 rounded-xl text-lg shadow-lg`;
+                el.innerText = p.l;
+                el.draggable = true;
+                el.id = `b2-${i}`;
+                el.dataset.val = p.v;
+                el.addEventListener('dragstart', e => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', e.target.id);
+                });
+                pool.appendChild(el);
+            });
+        }
+
+        function handleLvl2Drop(e, dz) {
+            e.preventDefault();
+            dz.classList.remove('drop-zone-active');
+            
+            const id = e.dataTransfer.getData('text/plain');
+            const node = document.getElementById(id);
+            if(!node) return;
+
+            const targetVal = parseFloat(dz.dataset.val);
+            const pieceVal = parseFloat(node.dataset.val);
+
+            game.totalPicksL2++;
+
+            // Margen de error mínimo para punto flotante
+            if(Math.abs(targetVal - pieceVal) < 0.001) {
+                game.score += 1;
+                game.lvl2Aciertos += 1;
+                
+                const placed = document.createElement('div');
+                placed.className = node.className + " placed-brick px-3 h-8 text-xs font-black shadow-lg";
+                placed.innerText = node.innerText;
+                dz.appendChild(placed);
+            }
+
+            node.style.opacity = '0';
+            setTimeout(() => node.remove(), 100);
+            document.getElementById('score-text').innerText = game.score;
+
+            if(game.totalPicksL2 >= 10) {
+                setTimeout(finishGame, 800);
+            }
+        }
+
+        function finishGame() {
+            clearInterval(game.timer);
+            userData.end = new Date();
+            const totalTimeSec = Math.floor((userData.end - userData.start) / 1000);
+            
+            // Nueva lógica de calificación: (Aciertos / 10) * 2 + 1
+            // Nota máxima: (20 / 10) * 2 + 1 = 5.0
+            // Nota mínima: (0 / 10) * 2 + 1 = 1.0
+            let nota = (game.score / 10) * 2 + 1;
+            
+            // Limitar nota en caso de cualquier error lógico (no debería ocurrir con esta fórmula)
+            if (nota > 5.0) nota = 5.0;
+            if (nota < 1.0) nota = 1.0;
+
+            document.getElementById('res-name').innerText = userData.name;
+            document.getElementById('res-team').innerText = userData.team;
+            document.getElementById('res-lvl1').innerText = game.lvl1Aciertos;
+            document.getElementById('res-lvl2').innerText = game.lvl2Aciertos;
+            document.getElementById('res-total').innerText = game.score;
+            document.getElementById('res-time').innerText = totalTimeSec + " segundos";
+            document.getElementById('val-grade').innerText = nota.toFixed(1);
+
+            document.getElementById('report-screen').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
